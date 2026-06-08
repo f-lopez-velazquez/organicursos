@@ -1,8 +1,28 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { type RefObject, useEffect, useRef } from "react";
 import { writeLessonResumeCheckpoint } from "@/features/player/services/lesson-resume-cache";
 import { computeCompleted } from "@/features/player/services/player-utils";
+import { isTauriRuntime } from "@/lib/api/tauri";
 import { atlasApi } from "@/lib/api/atlas-api";
 import { useAppStore } from "@/store/app-store";
+
+const REMOTE_SAVE_INTERVAL_MS = 4000;
+const MIN_REMOTE_SAVE_DELTA_SECONDS = 3;
+const WATCH_HISTORY_INTERVAL_MS = 45000;
+
+type PersistReason =
+  | "interval"
+  | "pause"
+  | "seeked"
+  | "ended"
+  | "ratechange"
+  | "volumechange"
+  | "visibilitychange"
+  | "pagehide"
+  | "beforeunload"
+  | "blur"
+  | "close-requested"
+  | "cleanup";
 
 interface SavedProgressSnapshot {
   currentTimeSeconds: number;
@@ -10,17 +30,7 @@ interface SavedProgressSnapshot {
   completed: boolean;
   speed: number;
   volume: number;
-  reason:
-    | "interval"
-    | "pause"
-    | "seeked"
-    | "ended"
-    | "ratechange"
-    | "volumechange"
-    | "visibilitychange"
-    | "pagehide"
-    | "beforeunload"
-    | "cleanup";
+  reason: PersistReason;
 }
 
 interface UseLessonAutosaveArgs {
@@ -31,6 +41,7 @@ interface UseLessonAutosaveArgs {
 
 export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAutosaveArgs) {
   const thresholdPercent = useAppStore((state) => state.settings?.completionThresholdPercent ?? 92);
+  const onSavedRef = useRef(onSaved);
   const lastPersistedRef = useRef<{
     currentTimeSeconds: number;
     progressPercent: number;
@@ -38,12 +49,19 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
     speed: number;
     volume: number;
   } | null>(null);
+  const lastPersistedAtRef = useRef(0);
+  const lastWatchHistoryAtRef = useRef(0);
   const inFlightRef = useRef<Promise<void> | null>(null);
   const queuedPersistRef = useRef<{
-    reason: SavedProgressSnapshot["reason"];
+    reason: PersistReason;
     force: boolean;
+    captureWatchHistory: boolean;
   } | null>(null);
   const lastCheckpointSecondRef = useRef(-1);
+
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -86,6 +104,21 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
       return samePlaybackSettings && sameTimeline;
     };
 
+    const shouldPersistRemotely = (snapshot: SavedProgressSnapshot, force: boolean) => {
+      if (force || !lastPersistedRef.current) {
+        return true;
+      }
+
+      const timelineDelta = Math.abs(snapshot.currentTimeSeconds - lastPersistedRef.current.currentTimeSeconds);
+      const playbackChanged =
+        Math.abs(snapshot.speed - lastPersistedRef.current.speed) >= 0.01 ||
+        Math.abs(snapshot.volume - lastPersistedRef.current.volume) >= 0.01 ||
+        snapshot.completed !== lastPersistedRef.current.completed;
+      const staleRemoteState = Date.now() - lastPersistedAtRef.current >= REMOTE_SAVE_INTERVAL_MS * 2;
+
+      return playbackChanged || timelineDelta >= MIN_REMOTE_SAVE_DELTA_SECONDS || staleRemoteState;
+    };
+
     const checkpoint = (snapshot: SavedProgressSnapshot) => {
       writeLessonResumeCheckpoint({
         lessonId,
@@ -100,11 +133,16 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
     };
 
     const flushPersist = async (
-      reason: SavedProgressSnapshot["reason"] = "interval",
+      reason: PersistReason = "interval",
       force = false,
+      captureWatchHistory = false,
     ) => {
       if (inFlightRef.current) {
-        queuedPersistRef.current = { reason, force: queuedPersistRef.current?.force || force };
+        queuedPersistRef.current = {
+          reason,
+          force: queuedPersistRef.current?.force || force,
+          captureWatchHistory: queuedPersistRef.current?.captureWatchHistory || captureWatchHistory,
+        };
         return inFlightRef.current;
       }
 
@@ -113,25 +151,21 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
         snapshot.reason = reason;
         checkpoint(snapshot);
 
-        if (!force && video.paused && shouldSkipSnapshot(snapshot, false)) {
-          return;
-        }
-
-        if (!force && !video.paused && Math.abs(snapshot.currentTimeSeconds - (lastPersistedRef.current?.currentTimeSeconds ?? 0)) < 2) {
-          return;
-        }
-
-        if (shouldSkipSnapshot(snapshot, force)) {
+        if (shouldSkipSnapshot(snapshot, force) || !shouldPersistRemotely(snapshot, force)) {
           return;
         }
 
         try {
+          const shouldCaptureWatchHistory =
+            captureWatchHistory && (force || Date.now() - lastWatchHistoryAtRef.current >= WATCH_HISTORY_INTERVAL_MS);
+
           await atlasApi.saveLessonProgress({
             lessonId,
             currentTimeSeconds: snapshot.currentTimeSeconds,
             speed: snapshot.speed,
             volume: snapshot.volume,
             completed: snapshot.completed,
+            captureWatchHistory: shouldCaptureWatchHistory,
           });
 
           lastPersistedRef.current = {
@@ -141,7 +175,11 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
             speed: snapshot.speed,
             volume: snapshot.volume,
           };
-          onSaved?.(snapshot);
+          lastPersistedAtRef.current = Date.now();
+          if (shouldCaptureWatchHistory) {
+            lastWatchHistoryAtRef.current = lastPersistedAtRef.current;
+          }
+          onSavedRef.current?.(snapshot);
         } catch (error) {
           console.error("No se pudo guardar el progreso de la clase.", error);
         }
@@ -150,7 +188,7 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
         const queued = queuedPersistRef.current;
         queuedPersistRef.current = null;
         if (queued) {
-          await flushPersist(queued.reason, queued.force);
+          await flushPersist(queued.reason, queued.force, queued.captureWatchHistory);
         }
       });
 
@@ -163,7 +201,7 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
         return;
       }
       void flushPersist("interval");
-    }, 5000);
+    }, REMOTE_SAVE_INTERVAL_MS);
 
     const onTimeUpdate = () => {
       const currentSecond = Math.floor(video.currentTime);
@@ -173,18 +211,33 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
       checkpoint(buildSnapshot());
     };
 
-    const onPause = () => void flushPersist("pause", true);
+    const onPause = () => void flushPersist("pause", true, true);
     const onSeeked = () => void flushPersist("seeked", true);
-    const onEnded = () => void flushPersist("ended", true);
+    const onEnded = () => void flushPersist("ended", true, true);
     const onRateChange = () => void flushPersist("ratechange", true);
     const onVolumeChange = () => void flushPersist("volumechange", true);
-    const onBeforeUnload = () => void flushPersist("beforeunload", true);
-    const onPageHide = () => void flushPersist("pagehide", true);
+    const onBeforeUnload = () => void flushPersist("beforeunload", true, true);
+    const onPageHide = () => void flushPersist("pagehide", true, true);
+    const onWindowBlur = () => void flushPersist("blur", true, true);
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        void flushPersist("visibilitychange", true);
+        void flushPersist("visibilitychange", true, true);
       }
     };
+
+    let unlistenCloseRequested: (() => void) | null = null;
+    if (isTauriRuntime()) {
+      void getCurrentWindow()
+        .onCloseRequested(() => {
+          void flushPersist("close-requested", true, true);
+        })
+        .then((unlisten) => {
+          unlistenCloseRequested = unlisten;
+        })
+        .catch(() => {
+          unlistenCloseRequested = null;
+        });
+    }
 
     video.addEventListener("pause", onPause);
     video.addEventListener("seeked", onSeeked);
@@ -192,6 +245,7 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
     video.addEventListener("ratechange", onRateChange);
     video.addEventListener("volumechange", onVolumeChange);
     video.addEventListener("timeupdate", onTimeUpdate);
+    window.addEventListener("blur", onWindowBlur);
     window.addEventListener("beforeunload", onBeforeUnload);
     window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -204,10 +258,12 @@ export function useLessonAutosave({ lessonId, videoRef, onSaved }: UseLessonAuto
       video.removeEventListener("ratechange", onRateChange);
       video.removeEventListener("volumechange", onVolumeChange);
       video.removeEventListener("timeupdate", onTimeUpdate);
+      window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      void flushPersist("cleanup", true);
+      unlistenCloseRequested?.();
+      void flushPersist("cleanup", true, true);
     };
-  }, [lessonId, onSaved, thresholdPercent, videoRef]);
+  }, [lessonId, thresholdPercent, videoRef]);
 }

@@ -55,7 +55,50 @@ describe("useLessonAutosave", () => {
         speed: 1.25,
         volume: 0.8,
         completed: false,
+        captureWatchHistory: true,
       }),
     );
+  });
+
+  it("persiste avance periodico mientras el video sigue reproduciendose", async () => {
+    vi.useFakeTimers();
+    const saveSpy = vi.spyOn(atlasApi, "saveLessonProgress").mockResolvedValue(undefined);
+
+    render(<AutosaveHarness />);
+
+    const video = screen.getByTestId("lesson-video") as HTMLVideoElement;
+    Object.defineProperty(video, "duration", {
+      configurable: true,
+      value: 1800,
+    });
+    Object.defineProperty(video, "paused", {
+      configurable: true,
+      get: () => false,
+    });
+    Object.defineProperty(video, "seeking", {
+      configurable: true,
+      get: () => false,
+    });
+    Object.defineProperty(video, "ended", {
+      configurable: true,
+      get: () => false,
+    });
+
+    video.currentTime = 120;
+    fireEvent.timeUpdate(video);
+
+    await vi.advanceTimersByTimeAsync(4100);
+    await Promise.resolve();
+
+    expect(saveSpy).toHaveBeenCalledWith({
+      lessonId: 910,
+      currentTimeSeconds: 120,
+      speed: 1,
+      volume: 1,
+      completed: false,
+      captureWatchHistory: false,
+    });
+
+    vi.useRealTimers();
   });
 });

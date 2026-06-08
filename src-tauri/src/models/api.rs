@@ -276,6 +276,7 @@ pub struct SaveProgressInput {
     pub speed: f64,
     pub volume: f64,
     pub completed: bool,
+    pub capture_watch_history: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]

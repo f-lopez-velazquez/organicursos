@@ -82,6 +82,7 @@ export const atlasApi = {
     speed: number;
     volume: number;
     completed: boolean;
+    captureWatchHistory?: boolean;
   }) {
     if (!isTauriRuntime()) {
       return;

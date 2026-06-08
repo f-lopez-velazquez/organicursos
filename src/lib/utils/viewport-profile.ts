@@ -1,4 +1,6 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useSyncExternalStore } from "react";
+import { isTauriRuntime } from "@/lib/api/tauri";
 
 export type ViewportMode = "compact" | "balanced" | "wide";
 export type ViewportOrientation = "portrait" | "landscape";
@@ -22,8 +24,8 @@ function readWindowProfile(): ViewportProfile {
     };
   }
 
-  const width = window.innerWidth;
-  const height = window.innerHeight;
+  const width = Math.max(1, Math.round(window.visualViewport?.width ?? window.innerWidth));
+  const height = Math.max(1, Math.round(window.visualViewport?.height ?? window.innerHeight));
   const aspectRatio = width / Math.max(height, 1);
   const orientation = aspectRatio >= 1 ? "landscape" : "portrait";
   const ultraWide = aspectRatio >= 1.95;
@@ -47,6 +49,7 @@ function readWindowProfile(): ViewportProfile {
 let cachedProfile = readWindowProfile();
 const subscribers = new Set<() => void>();
 let listening = false;
+let unlistenScaleChange: (() => void) | null = null;
 
 function emitChange() {
   cachedProfile = readWindowProfile();
@@ -59,6 +62,25 @@ function subscribe(callback: () => void) {
   if (typeof window !== "undefined" && !listening) {
     listening = true;
     window.addEventListener("resize", emitChange);
+    window.visualViewport?.addEventListener("resize", emitChange);
+    window.visualViewport?.addEventListener("scroll", emitChange);
+
+    if (isTauriRuntime()) {
+      void getCurrentWindow()
+        .onScaleChanged(() => {
+          emitChange();
+        })
+        .then((unlisten) => {
+          if (listening) {
+            unlistenScaleChange = unlisten;
+            return;
+          }
+          unlisten();
+        })
+        .catch(() => {
+          unlistenScaleChange = null;
+        });
+    }
   }
 
   return () => {
@@ -66,6 +88,10 @@ function subscribe(callback: () => void) {
     if (subscribers.size === 0 && typeof window !== "undefined" && listening) {
       listening = false;
       window.removeEventListener("resize", emitChange);
+      window.visualViewport?.removeEventListener("resize", emitChange);
+      window.visualViewport?.removeEventListener("scroll", emitChange);
+      unlistenScaleChange?.();
+      unlistenScaleChange = null;
     }
   };
 }

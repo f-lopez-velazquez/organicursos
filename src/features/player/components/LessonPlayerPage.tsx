@@ -628,6 +628,7 @@ export function LessonPlayerPage() {
       speed: videoRef.current?.playbackRate ?? payload.lesson.speed ?? 1,
       volume: videoRef.current?.volume ?? payload.lesson.volume ?? 1,
       completed: nextCompleted,
+      captureWatchHistory: true,
     });
     setCompleted(nextCompleted);
     setProgressPercent(nextCompleted ? 100 : Math.max(progressPercent, 0));

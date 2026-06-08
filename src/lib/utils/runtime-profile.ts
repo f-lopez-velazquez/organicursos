@@ -109,8 +109,8 @@ export async function applyRuntimeZoomCorrection(profile: RuntimeProfile) {
   }
 
   try {
-    await getCurrentWebview().setZoom(profile.needsLinuxZoomCorrection ? profile.suggestedZoom : 1);
+    await getCurrentWebview().setZoom(1);
   } catch {
-    // Keep the app usable even if the runtime does not allow programmatic zoom.
+    // Keep the app usable even if the runtime does not allow adjusting the webview zoom.
   }
 }

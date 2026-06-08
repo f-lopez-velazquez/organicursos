@@ -399,6 +399,7 @@ impl Database {
 
     pub fn save_progress(&self, payload: SaveProgressInput) -> Result<()> {
         let connection = self.connection.lock();
+        let capture_watch_history = payload.capture_watch_history.unwrap_or(false);
         let duration: Option<i64> = connection
             .query_row(
                 "SELECT duration_seconds FROM lessons WHERE id = ?1",
@@ -453,11 +454,13 @@ impl Database {
             params![payload.lesson_id],
         )?;
 
-        connection.execute(
-            "INSERT INTO watch_history(lesson_id, watched_from_seconds, watched_to_seconds, session_ended_at)
-             VALUES (?1, 0, ?2, CURRENT_TIMESTAMP)",
-            params![payload.lesson_id, payload.current_time_seconds],
-        )?;
+        if capture_watch_history {
+            connection.execute(
+                "INSERT INTO watch_history(lesson_id, watched_from_seconds, watched_to_seconds, session_ended_at)
+                 VALUES (?1, 0, ?2, CURRENT_TIMESTAMP)",
+                params![payload.lesson_id, payload.current_time_seconds],
+            )?;
+        }
         Ok(())
     }
 
