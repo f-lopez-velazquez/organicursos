@@ -10,6 +10,7 @@
 - Si se emitiran licencias offline firmadas, compilar con `ATLAS_LICENSE_PUBLIC_KEY_PEM` configurada y generar tokens con `cargo run --bin organicursos-license-gen`.
 - Si se distribuira como paquete portable, incluir `.organicursos-portable` o `ejecutar-portable.sh` (los scripts de empaquetado ya lo hacen).
 - Confirmar que `Cargo.lock` está versionado: la CI compila con `--locked`.
+- Confirmar que `cargo audit` no reporta vulnerabilidades (el flujo Security Hygiene lo corre en cada push y cada lunes). Las únicas excepciones están en `.cargo/audit.toml`, cada una con su motivo; revísalas al subir dependencias grandes (por ejemplo egui).
 
 ## Product QA
 

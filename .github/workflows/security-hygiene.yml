@@ -23,6 +23,11 @@ jobs:
 
   rust-audit:
     runs-on: ubuntu-latest
+    # `checks: write` permite que la acción publique su resultado como check; sin él el informe
+    # falla con "Resource not accessible by integration" aunque la auditoría esté bien.
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v5
       - uses: rustsec/audit-check@v2

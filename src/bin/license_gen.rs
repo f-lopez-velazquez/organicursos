@@ -3,11 +3,9 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use chrono::Utc;
-use ed25519_dalek::SigningKey;
 use pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding};
-use rand::rngs::OsRng;
 
-use organicursos::license::{sign_license_token, LicenseClaims};
+use organicursos::license::{generate_signing_key, sign_license_token, LicenseClaims};
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -25,7 +23,7 @@ fn main() -> Result<()> {
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("."));
             fs::create_dir_all(&out_dir)?;
-            let signing_key = SigningKey::generate(&mut OsRng);
+            let signing_key = generate_signing_key();
             let verifying_key = signing_key.verifying_key();
 
             let priv_pem = signing_key.to_pkcs8_pem(LineEnding::LF)?;

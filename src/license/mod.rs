@@ -3,6 +3,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use chrono::{DateTime, Utc};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use pkcs8::{DecodePrivateKey, DecodePublicKey};
+use rand::{rngs::OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 
 const TOKEN_PREFIX: &str = "ATLAS1";
@@ -21,6 +22,13 @@ pub struct LicenseClaims {
     pub expires_at: Option<String>,
     pub not_before: Option<String>,
     pub features: Vec<String>,
+}
+
+/// A new random signing key, drawn from the operating system (used by the license generator).
+pub fn generate_signing_key() -> SigningKey {
+    let mut seed = [0u8; 32];
+    OsRng.fill_bytes(&mut seed);
+    SigningKey::from_bytes(&seed)
 }
 
 pub fn public_key_configured() -> bool {
@@ -126,15 +134,16 @@ pub fn parse_timestamp(value: &str, field_name: &str) -> Result<DateTime<Utc>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{sign_license_token, verify_license_token_with_key, LicenseClaims};
+    use super::{
+        generate_signing_key, sign_license_token, verify_license_token_with_key, LicenseClaims,
+    };
     use chrono::Utc;
     use ed25519_dalek::SigningKey;
     use pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding};
-    use rand::rngs::OsRng;
 
     #[test]
     fn signs_verifies_and_rejects_tampered_license_tokens() {
-        let sk = SigningKey::generate(&mut OsRng);
+        let sk = generate_signing_key();
         let priv_pem = sk.to_pkcs8_pem(LineEnding::LF).unwrap();
         let pub_pem = sk.verifying_key().to_public_key_pem(LineEnding::LF).unwrap();
 
@@ -158,5 +167,44 @@ mod tests {
 
         let tampered = format!("{token}X");
         assert!(verify_license_token_with_key(&tampered, &pub_pem).is_err());
+    }
+
+    fn known_claims() -> LicenseClaims {
+        LicenseClaims {
+            iss: "OrganiCursos".to_string(),
+            aud: "organicursos-desktop".to_string(),
+            license_id: "OC-VECTOR-001".to_string(),
+            tier: "professional".to_string(),
+            licensed_to: "Vector de prueba".to_string(),
+            email: "vector@example.com".to_string(),
+            company: None,
+            issued_at: "2026-01-02T03:04:05+00:00".to_string(),
+            expires_at: None,
+            not_before: None,
+            features: vec![],
+        }
+    }
+
+    // A license signed with ed25519-dalek 2.x, from a throwaway example key whose seed is the
+    // bytes 0..32. Ed25519 signatures are deterministic, so any later version of the library
+    // must verify it and reproduce it byte for byte; that keeps already-issued licenses valid.
+    const VECTOR_PUBLIC_PEM: &str = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAA6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=\n-----END PUBLIC KEY-----\n";
+    const VECTOR_PAYLOAD: &str = "eyJpc3MiOiJPcmdhbmlDdXJzb3MiLCJhdWQiOiJvcmdhbmljdXJzb3MtZGVza3RvcCIsImxpY2Vuc2VJZCI6Ik9DLVZFQ1RPUi0wMDEiLCJ0aWVyIjoicHJvZmVzc2lvbmFsIiwibGljZW5zZWRUbyI6IlZlY3RvciBkZSBwcnVlYmEiLCJlbWFpbCI6InZlY3RvckBleGFtcGxlLmNvbSIsImNvbXBhbnkiOm51bGwsImlzc3VlZEF0IjoiMjAyNi0wMS0wMlQwMzowNDowNSswMDowMCIsImV4cGlyZXNBdCI6bnVsbCwibm90QmVmb3JlIjpudWxsLCJmZWF0dXJlcyI6W119";
+    const VECTOR_SIGNATURE: &str = "2H2gp5ZHgPqmtefWl3WY9vhA2xOsxWJrfPl7IOAdCaS3dEsKLT2BiGGKHxl7HHHyZbC7sC-Q3MMhiDfmwTajCw";
+
+    #[test]
+    fn licenses_issued_with_earlier_library_versions_still_verify() {
+        let seed: Vec<u8> = (0u8..32).collect();
+        let key = SigningKey::from_bytes(seed.as_slice().try_into().unwrap());
+        let private_pem = key.to_pkcs8_pem(LineEnding::LF).unwrap();
+        let issued = format!("ATLAS1.{VECTOR_PAYLOAD}.{VECTOR_SIGNATURE}");
+
+        let verified = verify_license_token_with_key(&issued, VECTOR_PUBLIC_PEM).unwrap();
+        assert_eq!(verified.license_id, "OC-VECTOR-001");
+        assert_eq!(sign_license_token(&known_claims(), &private_pem).unwrap(), issued);
+        assert_eq!(
+            key.verifying_key().to_public_key_pem(LineEnding::LF).unwrap(),
+            VECTOR_PUBLIC_PEM
+        );
     }
 }

@@ -1,0 +1,14 @@
+# Configuración de `cargo audit` (la usa el flujo "Security Hygiene" y se puede correr en local).
+#
+# Aquí solo van avisos que no se pueden corregir todavía, siempre con el motivo y con qué hay que
+# hacer para quitarlos. Cualquier otro aviso hace fallar la revisión a propósito.
+[advisories]
+ignore = [
+    # quick-xml 0.30 (denegación de servicio con XML malicioso: namespaces sin límite y
+    # comprobación cuadrática de atributos). Solo llega por la accesibilidad de eframe/egui 0.31 en
+    # Linux (accesskit_unix → atspi → zbus_xml), que lee el XML de introspección del bus D-Bus de la
+    # propia sesión; OrganiCursos no usa quick-xml para leer documentos ni archivos de terceros.
+    # Se resuelve al migrar a una egui cuyo accesskit use quick-xml >= 0.41.
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+]

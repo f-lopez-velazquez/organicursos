@@ -27,7 +27,7 @@ base64 = "0.22"
 blake3 = "1.5"
 chrono = { version = "0.4", features = ["serde"] }
 directories = "6.0"
-ed25519-dalek = { version = "2.1", features = ["pkcs8", "rand_core"] }
+ed25519-dalek = { version = "3", features = ["pem"] }
 eframe = { version = "0.31", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
 egui = { version = "0.31", features = ["bytemuck"] }
 egui-phosphor = { version = "0.9", features = ["regular", "fill", "bold"] }
@@ -35,14 +35,14 @@ bytemuck = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 open = "5.3"
 parking_lot = "0.12"
-pdf-extract = "0.7"
-pkcs8 = { version = "0.10", features = ["pem"] }
+pdf-extract = "0.12"
+pkcs8 = { version = "0.11", features = ["pem"] }
 rand = "0.8"
 regex = "1.11"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "wayland"] }
 rodio = { version = "0.20", default-features = false, features = ["symphonia-all"] }
-rusqlite = { version = "0.32", features = ["bundled", "chrono", "serde_json"] }
+rusqlite = { version = "0.43", features = ["bundled", "chrono", "serde_json"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sysinfo = { version = "0.33", default-features = false, features = ["disk"] }
@@ -50,7 +50,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 uuid = { version = "1.15", features = ["serde", "v4"] }
 walkdir = "2.5"
-zip = { version = "2.2", default-features = false, features = ["deflate", "deflate64", "lzma", "time"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs", "deflate64", "lzma", "time"] }
 
 # D-Bus para impedir la suspensión mientras se reproduce (ya viene con accesskit: no suma compilación).
 [target.'cfg(target_os = "linux")'.dependencies]

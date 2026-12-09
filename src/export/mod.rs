@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
@@ -102,11 +102,11 @@ pub fn import_backup_package(database: &Database, source_path: &Path) -> Result<
 
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index)?;
-        let name = entry.name().replace('\\', "/");
-        if name.contains("..") {
+        // Entries that would land outside the temporary folder (absolute paths, "..") are skipped.
+        let Some(relative) = entry.name().ok().and_then(|raw| safe_entry_path(&raw)) else {
             continue;
-        }
-        let output_path = temp_dir.join(&name);
+        };
+        let output_path = temp_dir.join(&relative);
         if entry.is_dir() {
             fs::create_dir_all(&output_path)?;
             continue;
@@ -117,7 +117,9 @@ pub fn import_backup_package(database: &Database, source_path: &Path) -> Result<
         let mut output = File::create(&output_path)?;
         std::io::copy(&mut entry, &mut output)?;
 
-        if name == EXPORT_DATABASE_NAME || name == LEGACY_EXPORT_DATABASE_NAME {
+        if relative == Path::new(EXPORT_DATABASE_NAME)
+            || relative == Path::new(LEGACY_EXPORT_DATABASE_NAME)
+        {
             imported_db_path = Some(output_path);
         }
     }
@@ -274,6 +276,22 @@ fn table_columns(conn: &rusqlite::Connection, schema: &str, table: &str) -> Resu
     Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
 }
 
+/// The relative path of an archive entry, or `None` when extracting it could leave the target
+/// folder (absolute or drive-prefixed paths, `..`) or when it names nothing. Windows-style
+/// separators written by other tools are accepted.
+fn safe_entry_path(raw: &str) -> Option<PathBuf> {
+    let normalized = raw.replace('\\', "/");
+    let mut clean = PathBuf::new();
+    for component in Path::new(&normalized).components() {
+        match component {
+            Component::Normal(part) => clean.push(part),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    (!clean.as_os_str().is_empty()).then_some(clean)
+}
+
 fn add_directory_to_zip(
     writer: &mut ZipWriter<File>,
     source_dir: &Path,
@@ -405,4 +423,31 @@ struct BackupFileInfo {
     path: PathBuf,
     modified_at: DateTime<Utc>,
     bytes: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::safe_entry_path;
+
+    #[test]
+    fn archive_entries_stay_inside_the_target_folder() {
+        assert_eq!(safe_entry_path("organicursos.db"), Some(PathBuf::from("organicursos.db")));
+        assert_eq!(
+            safe_entry_path("covers/a/b.jpg"),
+            Some(PathBuf::from("covers").join("a").join("b.jpg"))
+        );
+        // Windows-style separators and a leading "./" are accepted.
+        assert_eq!(
+            safe_entry_path(".\\covers\\b.jpg"),
+            Some(PathBuf::from("covers").join("b.jpg"))
+        );
+        // "a..b" is just a name, not a parent reference.
+        assert_eq!(safe_entry_path("a..b.jpg"), Some(PathBuf::from("a..b.jpg")));
+
+        for hostile in ["../x", "covers/../../x", "..\\x", "/etc/passwd", "\\\\server\\share", "", "./"] {
+            assert_eq!(safe_entry_path(hostile), None, "{hostile:?}");
+        }
+    }
 }
