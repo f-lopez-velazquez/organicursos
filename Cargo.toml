@@ -27,7 +27,7 @@ base64 = "0.22"
 blake3 = "1.5"
 chrono = { version = "0.4", features = ["serde"] }
 directories = "6.0"
-ed25519-dalek = { version = "2.1", features = ["pkcs8", "rand_core"] }
+ed25519-dalek = { version = "3.0", features = ["pkcs8", "rand_core"] }
 eframe = { version = "0.31", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
 egui = { version = "0.31", features = ["bytemuck"] }
 egui-phosphor = { version = "0.9", features = ["regular", "fill", "bold"] }
