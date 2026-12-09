@@ -1,51 +1,24 @@
-# Release Checklist
+# Release Checklist (100% Rust)
 
 ## Pre-release
 
-- Confirmar `npm run build` y `npm test`.
-- Confirmar tambien `npm run test:smoke` para curso y reproductor.
-- Validar `cargo check`, `cargo test` y `npm run tauri build` en Windows, macOS y Linux.
-- Confirmar al menos una corrida real del workflow de CI y del workflow de bundles antes de publicar.
-- En Windows, preferir `npm run build:windows:release` para usar `vcvars64` y `CARGO_TARGET_DIR` fuera de OneDrive.
-- Verificar sidecars reales de `ffmpeg` y `ffprobe` por plataforma en `src-tauri/bin/`.
-- En Windows se puede automatizar con `npm run stage:sidecars:windows`.
-- En macOS se puede automatizar con `npm run stage:sidecars:macos -- --arch arm64|x64`.
-- En Linux se puede automatizar con `npm run stage:sidecars:linux -- --arch x64|arm64`.
-- Verificar librerias nativas de `sqlite-vec` por plataforma en `src-tauri/resources/sqlite-vec/`.
-- En Windows se puede automatizar con `npm run stage:sqlite-vec:windows`.
-- En macOS se puede automatizar con `npm run stage:sqlite-vec:macos -- --source /ruta/vec0.dylib`.
-- En Linux se puede automatizar con `npm run stage:sqlite-vec:linux` o `npm run stage:sqlite-vec:linux -- --source /ruta/vec0.so`.
-- En Linux se puede preparar la carpeta final de entrega con `npm run prepare:linux:share`.
-- Si se vendera con activacion offline, compilar con `ATLAS_LICENSE_PUBLIC_KEY_PEM` configurada.
-- Revisar iconografia de bundle e instaladores.
-- Confirmar politica de privacidad, EULA y notas de licencia de terceros.
-- Si se distribuira como carpeta portable, habilitar `.organicursos-portable` antes de empaquetar esa variante.
+- Confirmar `cargo test --all-targets` sin errores ni advertencias.
+- Confirmar `cargo build --release --bin organicursos` en Linux, Windows y macOS.
+- Confirmar pruebas de recuperacion portable (revinculacion de discos externos, restauracion de ultimo capitulo en maquina nueva, fusion bidireccional y relink por firma Blake3).
+- Verificar que cada paquete incluye FFmpeg (`bin/ffmpeg`, `bin/ffprobe` y, en Linux, `lib/`) y que la app reproduce un MKV/H.265 y un MP3 sin FFmpeg instalado en el sistema.
+- Instalar cada paquete en una máquina limpia: Windows 10/11 sin Visual C++ Redistributable, macOS (Apple Silicon e Intel) y una distribución Linux antigua soportada (Ubuntu 22.04).
+- Si se emitiran licencias offline firmadas, compilar con `ATLAS_LICENSE_PUBLIC_KEY_PEM` configurada y generar tokens con `cargo run --bin organicursos-license-gen`.
+- Si se distribuira como paquete portable, incluir `.organicursos-portable` o `ejecutar-portable.sh` (los scripts de empaquetado ya lo hacen).
+- Confirmar que `Cargo.lock` está versionado: la CI compila con `--locked`.
 
 ## Product QA
 
-- Flujo de primera biblioteca.
-- Indexacion de videos, PDFs y subtitulos.
-- Reanudacion exacta y guardado de progreso.
-- Busqueda textual y semantica.
-- Seleccion manual de portada local y remota.
-- Exportacion e importacion de respaldo.
-- Comportamiento con modo offline activado.
-
-## Distribution
-
-- Firmar binarios y sidecars.
-- Preparar changelog y numero de version.
-- Generar instaladores para Windows `nsis` o `msi`.
-- Generar instaladores para macOS `.app` o `.dmg`.
-- Generar instaladores para Linux `AppImage` y `.deb`.
-- Validar tambien la variante portable cuando se distribuya fuera de instalador.
-- Probar instalacion limpia, actualizacion y desinstalacion.
-- En macOS, completar firma y notarizacion antes de distribuir a usuario final.
-
-## Commercial
-
-- Configurar web de ventas, soporte y correo de licencias.
-- Definir politica de devoluciones y soporte.
-- Verificar textos legales visibles desde la app.
-- Preparar guia de onboarding, FAQ y notas de version.
-- Validar emision y activacion de token con `docs/licensing.md`.
+- Flujo de primera biblioteca y deteccion automatica de discos externos / memorias USB.
+- Indexacion de videos, audios, PDFs, DOCX, PPTX y subtitulos con ordenamiento natural.
+- Reanudacion exacta al ultimo capitulo y segundo donde se quedo.
+- Desconectar y reconectar disco externo en otra letra/punto de montaje -> revinculacion automatica.
+- Conectar el mismo disco en otra PC o SO -> restauracion completa desde `.organicursos/state.json`.
+- Busqueda hibrida FTS5 + semantica local en Rust.
+- Seleccion de portada local y remota (opt-in Openverse).
+- Exportacion e importacion de respaldo `.organi`.
+- Comportamiento en modo offline y modo de bajo consumo.

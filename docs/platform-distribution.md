@@ -1,112 +1,113 @@
-# Distribucion multiplataforma
+# Distribución multiplataforma
 
-OrganiCursos usa una sola base de codigo, pero cada sistema operativo necesita sus propios sidecars y su propia biblioteca `sqlite-vec`.
+OrganiCursos compila desde una sola base de código Rust. Cada instalador lleva **todo lo
+necesario**: el programa, FFmpeg (para reproducir cualquier formato de video o audio) y la
+integración con el sistema. El usuario no instala códecs ni dependencias aparte.
 
-## Windows
+## Qué se publica
 
-1. Prepara sidecars:
-   - `npm run stage:sidecars:windows`
-2. Prepara `sqlite-vec`:
-   - `npm run stage:sqlite-vec:windows`
-3. Compila release:
-   - `npm run build:windows:release`
+| Sistema | Archivo | Para quién |
+|---|---|---|
+| Windows 10/11 (x64) | `OrganiCursos-<v>-Windows-x64-Setup.exe` | Instalación normal. No pide permisos de administrador. |
+| Windows 10/11 (x64) | `OrganiCursos-<v>-Windows-x64-Portable.zip` | Sin instalar: la biblioteca se guarda junto al programa (ideal en una USB). |
+| macOS 11+ (Apple Silicon e Intel) | `OrganiCursos-<v>-macOS.dmg` | Arrastrar `OrganiCursos.app` a Aplicaciones. Binario universal. |
+| Debian, Ubuntu, Mint, Pop!_OS, Zorin… | `organicursos_<v>_amd64.deb` / `_arm64.deb` | Doble clic o `sudo apt install ./organicursos_<v>_amd64.deb`. |
+| Cualquier distribución Linux | `OrganiCursos-<v>-x86_64.AppImage` / `-aarch64` | Dar permiso de ejecución y abrir. |
+| Cualquier distribución Linux | `OrganiCursos-<v>-linux-x86_64.tar.xz` / `-aarch64` | Portable; `./instalar.sh` lo agrega al menú sin contraseña. |
+| Arch, CachyOS, Manjaro, EndeavourOS | `organicursos-<v>-1-x86_64.pkg.tar.zst` | `sudo pacman -U …` (usa el FFmpeg de los repositorios). |
 
-Salida esperada:
-- `src-tauri/bin/organicursos-ffmpeg-x86_64-pc-windows-msvc.exe`
-- `src-tauri/bin/organicursos-ffprobe-x86_64-pc-windows-msvc.exe`
-- `src-tauri/resources/sqlite-vec/vec0.dll`
+`SHA256SUMS.txt` acompaña a cada release para verificar las descargas.
 
-## macOS
+### Compatibilidad en Linux
 
-1. Coloca `ffmpeg` y `ffprobe` para la arquitectura correcta o deja ambos en `PATH`.
-2. Copia `sqlite-vec` macOS:
-   - `npm run stage:sqlite-vec:macos -- --source /ruta/vec0.dylib`
-3. Prepara sidecars:
-   - Apple Silicon: `npm run stage:sidecars:macos -- --arch arm64`
-   - Intel: `npm run stage:sidecars:macos -- --arch x64`
-4. Compila release:
-   - `npm run build:macos:release -- --arch arm64`
-   - o `npm run build:macos:release -- --arch x64`
+Los paquetes se compilan sobre Ubuntu 22.04 (glibc 2.35), así que funcionan en cualquier
+distribución de 2022 en adelante (Ubuntu 22.04+, Debian 12+, Fedora 36+, openSUSE Leap 15.5+ /
+Tumbleweed, Mint 21+, Arch y derivadas). Solo necesitan lo que trae cualquier escritorio:
+ALSA (o PipeWire/PulseAudio con su capa ALSA), OpenGL/EGL y libxkbcommon. Funciona en X11 y
+Wayland.
 
-Salida esperada:
-- `src-tauri/bin/organicursos-ffmpeg-aarch64-apple-darwin` o `organicursos-ffmpeg-x86_64-apple-darwin`
-- `src-tauri/bin/organicursos-ffprobe-aarch64-apple-darwin` o `organicursos-ffprobe-x86_64-apple-darwin`
-- `src-tauri/resources/sqlite-vec/vec0.dylib`
+FFmpeg va dentro del paquete (`/usr/lib/organicursos` en `.deb` y AppImage, `bin/` + `lib/`
+en el portable) y solo depende de glibc 2.28+.
 
-## Linux / Debian
+## Discos externos y sistemas de archivos
 
-1. Instala dependencias de build:
-   - `build-essential`
-   - `pkg-config`
-   - `curl`
-   - `wget`
-   - `file`
-   - `libglib2.0-dev`
-   - `libwebkit2gtk-4.1-dev`
-   - `libxdo-dev`
-   - `libssl-dev`
-   - `libayatana-appindicator3-dev`
-   - `librsvg2-dev`
-   - `patchelf`
-2. Instala Rust con `rustup` si aun no tienes `cargo`.
-3. Coloca `ffmpeg` y `ffprobe` en `PATH` o usa una carpeta propia.
-4. Prepara `sqlite-vec`:
-   - automatico: `npm run stage:sqlite-vec:linux`
-   - manual: `npm run stage:sqlite-vec:linux -- --source /ruta/vec0.so`
-5. Prepara sidecars:
-   - `npm run stage:sidecars:linux -- --arch x64`
-6. Compila release:
-   - `npm run build:linux:release -- --arch x64`
-7. Prepara carpeta final para compartir:
-   - `npm run prepare:linux:share`
+OrganiCursos solo **lee** los videos; además intenta guardar el avance en la propia unidad
+(`.organicursos/`) para que te siga a otra computadora. Si la unidad es de solo lectura, el
+avance se guarda igual en la computadora.
 
-Salida esperada:
-- `src-tauri/bin/organicursos-ffmpeg-x86_64-unknown-linux-gnu`
-- `src-tauri/bin/organicursos-ffprobe-x86_64-unknown-linux-gnu`
-- `src-tauri/resources/sqlite-vec/vec0.so`
-- `~/.cache/OrganiCursos/cargo-target/release/bundle/deb/*.deb`
-- `~/.cache/OrganiCursos/cargo-target/release/bundle/appimage/*.AppImage`
-- `ENTREGA/OrganiCursos-0.1.0-Linux/`
+| Formato | Windows | macOS | Linux |
+|---|---|---|---|
+| exFAT (memorias y discos modernos) | Lectura y escritura | Lectura y escritura | Lectura y escritura (kernel 5.7+) |
+| FAT32 | Lectura y escritura | Lectura y escritura | Lectura y escritura |
+| NTFS | Lectura y escritura | **Solo lectura** (el avance queda en la Mac) | Lectura y escritura (`ntfs3`, kernel 5.15+, o `ntfs-3g`) |
+| APFS / HFS+ | No lo lee Windows | Lectura y escritura | HFS+ solo lectura; APFS no |
+| ext4 / Btrfs / XFS | No lo lee Windows | No lo lee macOS | Lectura y escritura |
+
+Recomendación para discos que se usan en varias computadoras: **exFAT** (funciona igual en
+los tres sistemas).
+
+En Linux, OrganiCursos abre las unidades por ti con `udisks2` (dependencia del `.deb`
+recomendada y obligatoria en Arch): no hace falta montar nada a mano ni usar `sudo`. Si una
+unidad NTFS quedó "sucia" por desconectarla sin expulsar, se reintenta en modo de solo lectura
+para que puedas seguir viendo tus clases.
+
+## Compilar los paquetes
+
+Requisitos comunes: Rust estable (`rustup`). La primera vez cada script descarga FFmpeg y
+verifica su SHA-256 (`scripts/fetch-ffmpeg.sh` / `fetch-ffmpeg.ps1`); se guarda en
+`target/ffmpeg/<plataforma>` para las siguientes compilaciones.
+
+### Linux
+
+```bash
+# Dependencias de compilación (Debian/Ubuntu)
+sudo apt install build-essential pkg-config libasound2-dev libgl1-mesa-dev \
+  libxkbcommon-dev libwayland-dev libx11-dev dpkg-dev
+
+./scripts/build-linux-release.sh            # .tar.xz + .deb (+ AppImage si hay appimagetool)
+APPIMAGETOOL=/ruta/appimagetool ./scripts/build-linux-release.sh
+./scripts/build-cachyos-package.sh          # paquete Arch/CachyOS (.pkg.tar.zst)
+```
+
+Para que el binario funcione en distribuciones antiguas, compílalo en la más antigua que
+quieras soportar (la CI usa un contenedor `ubuntu:22.04`).
+
+### Windows
+
+```powershell
+winget install JRSoftware.InnoSetup        # solo para el instalador .exe
+powershell -ExecutionPolicy Bypass -File .\scripts\build-windows-release.ps1
+```
+
+El runtime de C se enlaza de forma estática (`.cargo/config.toml`), así que no hace falta el
+Visual C++ Redistributable. Desde Linux/macOS se puede generar el zip portable con
+`./scripts/build-windows-cross.sh` (requiere `cargo-xwin`).
+
+### macOS
+
+```bash
+./scripts/build-macos-release.sh                   # .dmg universal (arm64 + x86_64)
+MACOS_ARCHS=aarch64 ./scripts/build-macos-release.sh  # solo Apple Silicon
+```
+
+Sin certificado, la app se firma *ad-hoc*: la primera vez macOS pedirá confirmar la apertura
+(clic derecho → **Abrir**, o **Configuración del Sistema → Privacidad y seguridad → Abrir de
+todos modos**). Con una cuenta de Apple Developer, define `MACOS_SIGN_IDENTITY` y, para
+notarizar, `APPLE_ID`, `APPLE_TEAM_ID` y `APPLE_APP_PASSWORD`.
+
+## Publicación automática
+
+Al subir una etiqueta `v*` (o ejecutar el flujo a mano), `.github/workflows/release-bundles.yml`
+genera todos los paquetes en Linux (x86_64 y ARM64), Windows y macOS, y los publica en GitHub
+Releases con un único `SHA256SUMS.txt`.
 
 ## Modo portable
 
-OrganiCursos puede funcionar en modo portable si activas un marcador junto a la app desempaquetada:
+- Windows: el zip portable ya viene con el marcador `.organicursos-portable`.
+- Linux: `ejecutar-portable.sh` dentro del `.tar.xz`.
+- Cualquier sistema: `organicursos --portable`, o crear el marcador con
+  `scripts/enable-portable-mode.sh <carpeta>` / `enable-portable-mode.ps1`.
 
-- Windows: `npm run portable:enable:windows -- "C:\\ruta\\a\\tu\\carpeta"`
-- macOS / Linux: `npm run portable:enable:unix -- /ruta/a/tu/carpeta`
-
-Eso crea:
-- `.organicursos-portable`
-- `portable-data/data`
-- `portable-data/cache`
-
-Uso recomendado:
-- util para carpetas desempaquetadas o distribuciones controladas
-- no recomendado dentro de una app instalada de macOS en `/Applications`
-
-## Validacion minima por plataforma
-
-Antes de vender o distribuir:
-
-1. Abrir una biblioteca nueva.
-2. Reindexar una biblioteca existente.
-3. Abrir un curso y varias lecciones.
-4. Confirmar guardado y reanudacion del progreso.
-5. Confirmar autoavance a la siguiente clase.
-6. Validar miniaturas, portadas y subtitulos.
-7. Exportar e importar respaldo.
-8. Probar instalacion limpia y desinstalacion.
-
-## Estado de salida recomendado
-
-Para considerar la app lista para publico en una plataforma concreta:
-
-1. `npm run build`
-2. `npm run test:smoke`
-3. `npm test`
-4. `cargo check`
-5. `cargo test`
-6. `npm run tauri build`
-7. prueba manual de abrir biblioteca, reanudar clase, autoavance, respaldo y restauracion
-
-La preparacion multiplataforma del repositorio ya cubre Windows, macOS y Linux, pero cada sistema debe pasar esa validacion real en una maquina o runner propio antes de publicarse.
+En modo portable la biblioteca y el progreso viven en `portable-data/` junto al programa.
+Aun sin él, cada biblioteca guarda su avance en `.organicursos/` dentro de la unidad, así que
+al conectarla en otra computadora (u otro sistema operativo) todo sigue donde lo dejaste.

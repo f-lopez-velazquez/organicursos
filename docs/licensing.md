@@ -21,13 +21,16 @@ La licencia completa está en [LICENSE](../LICENSE).
 
 ## Dependencias y binarios auxiliares
 
-El proyecto usa dependencias de terceros y, para ciertos builds de escritorio, sidecars y bibliotecas nativas como `ffmpeg`, `ffprobe` y `sqlite-vec`.
+El proyecto es 100% Rust con SQLite + FTS5 embebidos estáticamente. Los instaladores incluyen
+`ffmpeg` y `ffprobe` como programas independientes (OrganiCursos los ejecuta como procesos
+aparte), de modo que el usuario no tiene que instalar códecs:
 
-Antes de redistribuir builds finales, conviene revisar:
+- Linux y Windows: compilaciones LGPL de [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds).
+- macOS: compilaciones GPL v3 de [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de).
 
-1. la licencia del proyecto principal
-2. las licencias de dependencias npm y crates de Rust
-3. las condiciones de redistribución de sidecars y librerías nativas
+Cada paquete lleva `LICENSE-ffmpeg.txt` y [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md),
+que resume también las licencias de la tipografía Inter (SIL OFL 1.1, texto en
+`assets/fonts/Inter-OFL-LICENSE.txt`), los íconos Phosphor (MIT) y los crates de Rust.
 
 ## Donaciones y sostenibilidad
 

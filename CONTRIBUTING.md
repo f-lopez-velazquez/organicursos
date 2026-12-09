@@ -11,9 +11,9 @@ Gracias por querer mejorar OrganiCursos.
 ## Flujo recomendado
 
 1. crea una rama desde `main`
-2. instala dependencias con `npm install`
-3. valida con `npm test` y `npm run build`
-4. explica en el pull request qué cambió, por qué cambió y cómo se validó
+2. compila y valida con `cargo test --all-targets` y `cargo check --release --all-targets`;
+   si tocas la interfaz, revisa las capturas de `./scripts/dev/visual-tour.sh`
+3. explica en el pull request qué cambió, por qué cambió y cómo se validó
 
 ## Estándares del proyecto
 

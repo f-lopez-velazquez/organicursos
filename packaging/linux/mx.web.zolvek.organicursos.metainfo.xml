@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>mx.web.zolvek.organicursos</id>
+  <name>OrganiCursos</name>
+  <summary>Tus cursos en video, ordenados y listos para seguir donde lo dejaste</summary>
+  <summary xml:lang="en">Your video courses, organized and ready to resume where you left off</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="mx.web.zolvek">
+    <name>Zolvek</name>
+  </developer>
+  <description>
+    <p>
+      OrganiCursos convierte tus carpetas de cursos en una biblioteca elegante: ordena las
+      clases aunque cada curso nombre sus archivos a su manera, recuerda el segundo exacto
+      en que te quedaste y reproduce cualquier formato de video sin instalar nada más.
+    </p>
+    <ul>
+      <li>Retoma cada clase justo donde la dejaste, también en otra computadora.</li>
+      <li>Si desconectas el disco a media clase, sigue sola al volver a conectarlo.</li>
+      <li>Detecta discos y memorias USB y abre las unidades por ti.</li>
+      <li>Notas, marcadores y búsqueda instantánea en todos tus cursos.</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">organicursos.desktop</launchable>
+  <url type="homepage">https://zolvek-mx.web.app</url>
+  <url type="vcs-browser">https://github.com/f-lopez-velazquez/organicursos</url>
+  <categories>
+    <category>Education</category>
+    <category>AudioVideo</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>organicursos</binary>
+  </provides>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

@@ -4,8 +4,8 @@ Describe en pocas líneas qué cambia este pull request.
 
 ## Validación
 
-- [ ] `npm test`
-- [ ] `npm run build`
+- [ ] `cargo test --all-targets`
+- [ ] `cargo check --release --all-targets`
 - [ ] validación manual cuando aplique
 
 ## Notas

@@ -1,29 +1,23 @@
-# Roadmap posterior a la base actual
+# Roadmap posterior (OrganiCursos 100% Rust)
 
-## Operacion y release
+## Operación y release
 
-- firmar binarios, sidecars e instaladores
-- validar `tauri build` en macOS y Linux
-- completar sidecars y `sqlite-vec` para macOS y Linux
-- preparar updater y canal estable o beta
+- firmar binarios y empaquetados para Windows, macOS y Linux
+- validar builds nativos en Apple Silicon y Windows ARM64
+- preparar instaladores nativos opcionales junto al modo portable
 
 ## Producto
 
-- edicion manual de metadatos sugeridos por IA
-- reglas avanzadas de exclusion por biblioteca
-- virtualizacion de listas para bibliotecas masivas
-- relink automatico mas fuerte al mover carpetas completas
+- edición manual de metadatos sugeridos por IA local
+- reglas avanzadas de exclusión de carpetas por biblioteca
+- virtualización de listas para bibliotecas con decenas de miles de clases
+- soporte de perfiles múltiples de estudio en una misma unidad externa
+- prueba de calibración de sincronía (pitido + destello) para medir la latencia real de unos auriculares o una barra Bluetooth
+- edición manual de la descripción y del nombre de cada episodio
+- reconocer rostros o personajes para elegir portadas aún más representativas
 
 ## Contenido y media
 
-- overlays editoriales de portada generada
-- extraccion DOCX mas rica
-- mejor chunking de PDFs y subtitulos extensos
-- compatibilidad ampliada con audio-only y recursos mixtos
-
-## Comercial
-
-- pagina de onboarding guiado
-- telemetria local opcional exportable
-- analitica de producto unicamente opt-in
-- activacion o licenciamiento comercial si se decide vender con clave
+- renderizado nativo de PDFs embebido en Rust
+- transcripción opcional offline mediante `whisper.cpp` / `whisper-rs`
+- exportación de notas y marcadores a Markdown por curso

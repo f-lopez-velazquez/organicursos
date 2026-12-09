@@ -13,39 +13,26 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." 2>/dev/null && pwd || true)"
 
 find_package_file() {
   local candidate
+  local version=""
+  if [[ -n "$REPO_ROOT" && -f "$REPO_ROOT/Cargo.toml" ]]; then
+    version="$(grep -m1 '^version' "$REPO_ROOT/Cargo.toml" | sed -E 's/.*"([^"]+)".*/\1/')"
+  fi
   for candidate in \
-    "$SCRIPT_DIR"/organicursos-*.pkg.tar.zst \
-    "$SCRIPT_DIR"/../*.pkg.tar.zst \
-    "$REPO_ROOT"/ENTREGA/OrganiCursos-*-Linux/INSTALABLE/organicursos-*.pkg.tar.zst
+    "$REPO_ROOT"/ENTREGA/organicursos-${version}-*.pkg.tar.zst \
+    "$SCRIPT_DIR"/organicursos-${version}-*.pkg.tar.zst \
+    "$REPO_ROOT"/ENTREGA/organicursos-*.pkg.tar.zst \
+    "$SCRIPT_DIR"/organicursos-*.pkg.tar.zst
   do
     if [[ -f "$candidate" ]]; then
       printf '%s\n' "$candidate"
       return 0
     fi
   done
-
-  return 1
-}
-
-find_deb_file() {
-  local candidate
-  for candidate in \
-    "$SCRIPT_DIR"/OrganiCursos-*.deb \
-    "$SCRIPT_DIR"/../*.deb \
-    "$REPO_ROOT"/ENTREGA/OrganiCursos-*-Linux/INSTALABLE/*.deb \
-    "$REPO_ROOT"/src-tauri/target/release/bundle/deb/*.deb
-  do
-    if [[ -f "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-  done
-
   return 1
 }
 
 echo -e "${BLUE}${BOLD}====================================================${NC}"
-echo -e "${GREEN}${BOLD}      Instalador de OrganiCursos para CachyOS / Arch ${NC}"
+echo -e "${GREEN}${BOLD}   Instalador de OrganiCursos (100% Rust) CachyOS   ${NC}"
 echo -e "${BLUE}${BOLD}====================================================${NC}"
 echo
 
@@ -62,27 +49,21 @@ command -v pacman >/dev/null 2>&1 || {
 PACKAGE_FILE="$(find_package_file || true)"
 if [[ -z "$PACKAGE_FILE" ]]; then
   BUILD_SCRIPT="$REPO_ROOT/scripts/build-cachyos-package.sh"
-  DEB_FILE="$(find_deb_file || true)"
-  if [[ -n "$REPO_ROOT" && -x "$BUILD_SCRIPT" && -n "$DEB_FILE" ]]; then
-    echo -e "${YELLOW}[1/2] No habia paquete .pkg.tar.zst listo. Lo genero a partir del .deb Linux...${NC}"
-    bash "$BUILD_SCRIPT" --deb-file "$DEB_FILE" --output-dir "$SCRIPT_DIR"
+  if [[ -n "$REPO_ROOT" && -x "$BUILD_SCRIPT" ]]; then
+    echo -e "${YELLOW}[1/2] Compilando paquete nativo Rust (.pkg.tar.zst)...${NC}"
+    bash "$BUILD_SCRIPT"
     PACKAGE_FILE="$(find_package_file || true)"
   fi
 fi
 
 [[ -n "$PACKAGE_FILE" && -f "$PACKAGE_FILE" ]] || {
   echo -e "${RED}[ERROR] No se encontro un paquete .pkg.tar.zst para instalar.${NC}"
-  echo -e "${BLUE}Coloca este script junto al paquete nativo o genera uno con:${NC}"
-  echo -e "${BLUE}  npm run build:cachyos:package${NC}"
+  echo -e "${BLUE}Genera uno con: ./scripts/build-cachyos-package.sh${NC}"
   exit 1
 }
 
-echo -e "${YELLOW}[1/2] Instalando dependencias y paquete nativo...${NC}"
+echo -e "${YELLOW}[2/2] Instalando paquete nativo...${NC}"
 sudo pacman -U --needed "$PACKAGE_FILE"
 
 echo
-echo -e "${GREEN}${BOLD}====================================================${NC}"
-echo -e "${GREEN}${BOLD}   OrganiCursos quedo instalado correctamente        ${NC}"
-echo -e "${BLUE}   Abre 'OrganiCursos' desde el menu o ejecuta:${NC}"
-echo -e "${BLUE}   organicursos${NC}"
-echo -e "${GREEN}${BOLD}====================================================${NC}"
+echo -e "${GREEN}${BOLD}OrganiCursos quedo instalado correctamente. Ejecuta: organicursos${NC}"

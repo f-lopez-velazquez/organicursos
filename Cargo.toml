@@ -1,0 +1,72 @@
+[package]
+name = "organicursos"
+version = "0.2.0"
+description = "OrganiCursos - Biblioteca de escritorio 100% Rust local-first y portable para cursos offline"
+authors = ["Francisco López Velázquez <f.lopezvelazquez@ugto.mx>"]
+license = "MIT"
+homepage = "https://zolvek-mx.web.app"
+repository = "https://github.com/f-lopez-velazquez/organicursos"
+edition = "2021"
+default-run = "organicursos"
+
+[lib]
+name = "organicursos"
+path = "src/lib.rs"
+
+[[bin]]
+name = "organicursos"
+path = "src/main.rs"
+
+[[bin]]
+name = "organicursos-license-gen"
+path = "src/bin/license_gen.rs"
+
+[dependencies]
+anyhow = "1.0"
+base64 = "0.22"
+blake3 = "1.5"
+chrono = { version = "0.4", features = ["serde"] }
+directories = "6.0"
+ed25519-dalek = { version = "2.1", features = ["pkcs8", "rand_core"] }
+eframe = { version = "0.31", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+egui = { version = "0.31", features = ["bytemuck"] }
+egui-phosphor = { version = "0.9", features = ["regular", "fill", "bold"] }
+bytemuck = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+open = "5.3"
+parking_lot = "0.12"
+pdf-extract = "0.7"
+pkcs8 = { version = "0.10", features = ["pem"] }
+rand = "0.8"
+regex = "1.11"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "wayland"] }
+rodio = { version = "0.20", default-features = false, features = ["symphonia-all"] }
+rusqlite = { version = "0.32", features = ["bundled", "chrono", "serde_json"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sysinfo = { version = "0.33", default-features = false, features = ["disk"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1.15", features = ["serde", "v4"] }
+walkdir = "2.5"
+zip = { version = "2.2", default-features = false, features = ["deflate", "deflate64", "lzma", "time"] }
+
+# D-Bus para impedir la suspensión mientras se reproduce (ya viene con accesskit: no suma compilación).
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "4.4", default-features = false, features = ["async-io"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+tempfile = "3.15"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

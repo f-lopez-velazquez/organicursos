@@ -1,0 +1,7 @@
+# Windows: el runtime de C va dentro de OrganiCursos.exe, así la app abre en cualquier
+# Windows 10/11 aunque no tenga instalado el Visual C++ Redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

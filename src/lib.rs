@@ -1,0 +1,13 @@
+pub mod ai;
+pub mod config;
+pub mod covers;
+pub mod db;
+pub mod export;
+pub mod indexing;
+pub mod license;
+pub mod media;
+pub mod models;
+pub mod search;
+pub mod storage;
+pub mod sync;
+pub mod ui;

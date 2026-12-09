@@ -1,123 +1,139 @@
 #!/usr/bin/env bash
+# Paquetes de Linux con todo incluido (FFmpeg va dentro: no hay que instalar códecs).
+#
+#   ENTREGA/OrganiCursos-<versión>-linux-<arq>.tar.xz   portable: descomprimir y abrir
+#   ENTREGA/organicursos_<versión>_<arq-deb>.deb        Debian, Ubuntu, Mint, Pop!_OS, Zorin…
+#   ENTREGA/OrganiCursos-<versión>-<arq>.AppImage       cualquier distribución (Fedora, openSUSE…)
+#
+# Variables opcionales:
+#   SKIP_TESTS=1     no ejecutar `cargo test`
+#   FFMPEG_DIR=...   carpeta ya preparada con scripts/fetch-ffmpeg.sh (si no, se descarga)
+#   APPIMAGETOOL=... ruta a appimagetool (si no está, se omite la AppImage)
+#
+# Para máxima compatibilidad compila en la distribución más antigua que quieras soportar:
+# el binario exige la glibc del sistema donde se compiló (la CI usa Ubuntu 22.04 → glibc 2.35).
 set -euo pipefail
 
-SKIP_TESTS=0
-SKIP_SIDECARS=0
-SKIP_SQLITE_VEC=0
-ARCH="${ARCH:-}"
-CARGO_TARGET_DIR_INPUT="${CARGO_TARGET_DIR_INPUT:-}"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
 
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --skip-tests)
-      SKIP_TESTS=1
-      shift
-      ;;
-    --skip-sidecars)
-      SKIP_SIDECARS=1
-      shift
-      ;;
-    --skip-sqlite-vec)
-      SKIP_SQLITE_VEC=1
-      shift
-      ;;
-    --arch)
-      ARCH="$2"
-      shift 2
-      ;;
-    --cargo-target-dir)
-      CARGO_TARGET_DIR_INPUT="$2"
-      shift 2
-      ;;
-    *)
-      echo "Argumento no reconocido: $1" >&2
-      exit 1
-      ;;
-  esac
+field() { grep -m1 "^$1" Cargo.toml | sed -E 's/^[^=]+= *"?([^"]*)"?.*/\1/'; }
+VERSION="$(field version)"
+HOMEPAGE="$(field homepage)"
+MAINTAINER="$(grep -m1 '^authors' Cargo.toml | sed -E 's/.*\["([^"]+)".*/\1/')"
+
+case "$(uname -m)" in
+  x86_64|amd64)  ARCH=x86_64;  FF_PLATFORM=linux-x86_64;  DEB_ARCH=amd64 ;;
+  aarch64|arm64) ARCH=aarch64; FF_PLATFORM=linux-aarch64; DEB_ARCH=arm64 ;;
+  *) echo "Arquitectura no soportada: $(uname -m)" >&2; exit 1 ;;
+esac
+
+OUT_DIR="$ROOT_DIR/ENTREGA"
+WORK="$ROOT_DIR/target/linux-package"
+FFMPEG_DIR="${FFMPEG_DIR:-$ROOT_DIR/target/ffmpeg/$FF_PLATFORM}"
+BIN="$ROOT_DIR/target/release/organicursos"
+NAME="OrganiCursos-${VERSION}-linux-${ARCH}"
+
+if [[ "${SKIP_TESTS:-0}" != "1" ]]; then
+  echo "==> Pruebas..."
+  cargo test --locked
+fi
+echo "==> Compilando OrganiCursos ${VERSION} (${ARCH}, release)..."
+cargo build --release --locked --bin organicursos
+
+if [[ ! -f "$FFMPEG_DIR/bin/ffmpeg" || ! -f "$FFMPEG_DIR/bin/ffprobe" ]]; then
+  echo "==> Preparando FFmpeg para ${FF_PLATFORM}..."
+  bash "$ROOT_DIR/scripts/fetch-ffmpeg.sh" "$FF_PLATFORM" "$FFMPEG_DIR"
+fi
+
+rm -rf "$WORK"
+mkdir -p "$WORK" "$OUT_DIR"
+
+# ── Árbol FHS común (.deb y AppImage) ───────────────────────────────────────────────────
+FHS="$WORK/fhs"
+install -Dm755 "$BIN" "$FHS/usr/bin/organicursos"
+install -d "$FHS/usr/lib/organicursos"
+cp -a "$FFMPEG_DIR/bin" "$FHS/usr/lib/organicursos/"
+[[ -d "$FFMPEG_DIR/lib" ]] && cp -a "$FFMPEG_DIR/lib" "$FHS/usr/lib/organicursos/"
+install -Dm644 packaging/linux/organicursos.desktop "$FHS/usr/share/applications/organicursos.desktop"
+for size in 16 24 32 48 64 128 256 512; do
+  install -Dm644 "assets/icons/${size}x${size}.png" "$FHS/usr/share/icons/hicolor/${size}x${size}/apps/organicursos.png"
 done
+install -Dm644 assets/app-icon.svg "$FHS/usr/share/icons/hicolor/scalable/apps/organicursos.svg"
+install -d "$FHS/usr/share/metainfo"
+sed -e "s/@VERSION@/${VERSION}/" -e "s/@DATE@/$(date +%Y-%m-%d)/" \
+  packaging/linux/mx.web.zolvek.organicursos.metainfo.xml \
+  > "$FHS/usr/share/metainfo/mx.web.zolvek.organicursos.metainfo.xml"
+install -d "$FHS/usr/share/doc/organicursos"
+cp LICENSE EULA.md THIRD-PARTY-NOTICES.md assets/fonts/Inter-OFL-LICENSE.txt \
+  "$FFMPEG_DIR/LICENSE-ffmpeg.txt" "$FHS/usr/share/doc/organicursos/"
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CARGO_TARGET_DIR="${CARGO_TARGET_DIR_INPUT:-${XDG_CACHE_HOME:-$HOME/.cache}/OrganiCursos/cargo-target}"
-BUNDLE_ROOT="$CARGO_TARGET_DIR/release/bundle"
+# ── Portable (.tar.xz) ──────────────────────────────────────────────────────────────────
+P="$WORK/$NAME"
+install -Dm755 "$BIN" "$P/organicursos"
+cp -a "$FFMPEG_DIR/bin" "$P/"
+[[ -d "$FFMPEG_DIR/lib" ]] && cp -a "$FFMPEG_DIR/lib" "$P/"
+cp LICENSE EULA.md README.md THIRD-PARTY-NOTICES.md assets/fonts/Inter-OFL-LICENSE.txt \
+  "$FFMPEG_DIR/LICENSE-ffmpeg.txt" "$P/"
+cp "assets/icons/256x256.png" "$P/organicursos.png"
+cp packaging/linux/instalar.sh "$P/instalar.sh"
+cat > "$P/ejecutar-portable.sh" <<'EOF'
+#!/usr/bin/env bash
+# Guarda la biblioteca y el progreso junto a esta carpeta (ideal en una memoria USB).
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "$DIR/organicursos" --portable "$@"
+EOF
+chmod 755 "$P/instalar.sh" "$P/ejecutar-portable.sh"
+tar -C "$WORK" -cJf "$OUT_DIR/$NAME.tar.xz" "$NAME"
+echo "==> Portable: $OUT_DIR/$NAME.tar.xz"
 
-resolve_appimage_arch() {
-  case "${ARCH:-$(uname -m)}" in
-    arm64|aarch64)
-      printf '%s\n' "aarch64"
-      ;;
-    x64|x86_64|amd64)
-      printf '%s\n' "x86_64"
-      ;;
-    *)
-      printf '%s\n' "x86_64"
-      ;;
-  esac
-}
-
-repair_appimage_bundle() {
-  local appimage_dir appdir deb_file output_file appimagetool_path desktop_file icon_name appimage_arch metainfo_source metainfo_target
-  appimage_dir="$BUNDLE_ROOT/appimage"
-  appdir="$(find "$appimage_dir" -maxdepth 1 -type d -name "*.AppDir" | head -n 1 || true)"
-  deb_file="$(find "$BUNDLE_ROOT/deb" -maxdepth 1 -type f -name "*.deb" | head -n 1 || true)"
-  appimage_arch="$(resolve_appimage_arch)"
-
-  if [[ -z "$appdir" || ! -d "$appdir" ]]; then
-    echo "No se encontro AppDir para reparar el AppImage." >&2
-    return 1
-  fi
-
-  if [[ -n "$deb_file" ]]; then
-    output_file="$appimage_dir/$(basename "${deb_file%.deb}.AppImage")"
-  else
-    output_file="$appimage_dir/$(basename "${appdir%.AppDir}.AppImage")"
-  fi
-
-  desktop_file="$(find "$appdir/usr/share/applications" -maxdepth 1 -type f -name "*.desktop" | head -n 1 || true)"
-  icon_name="$(sed -n 's/^Icon=//p' "$desktop_file" 2>/dev/null | head -n 1 || true)"
-  if [[ -n "$icon_name" && ! -e "$appdir/$icon_name.png" && -e "$appdir/OrganiCursos.png" ]]; then
-    ln -sf "OrganiCursos.png" "$appdir/$icon_name.png"
-  fi
-
-  metainfo_source="$REPO_ROOT/src-tauri/OrganiCursos.appdata.xml"
-  metainfo_target="$appdir/usr/share/metainfo/app.organicursos.desktop.appdata.xml"
-  if [[ -f "$metainfo_source" ]]; then
-    mkdir -p "$(dirname "$metainfo_target")"
-    cp "$metainfo_source" "$metainfo_target"
-  fi
-
-  appimagetool_path="$(find /tmp -maxdepth 4 -type f -path "*/usr/bin/appimagetool" | head -n 1 || true)"
-  if [[ -z "$appimagetool_path" ]]; then
-    echo "No se encontro appimagetool temporal para reparar el AppImage." >&2
-    return 1
-  fi
-
-  echo "Intentando reparar AppImage manualmente desde $appdir"
-  ARCH="$appimage_arch" "$appimagetool_path" "$appdir" "$output_file"
-}
-
-if [[ "$SKIP_SIDECARS" -eq 0 ]]; then
-  bash "$REPO_ROOT/scripts/stage-ffmpeg-sidecars-linux.sh" ${ARCH:+--arch "$ARCH"}
+# ── Debian / Ubuntu (.deb) ──────────────────────────────────────────────────────────────
+if command -v dpkg-deb >/dev/null 2>&1; then
+  D="$WORK/deb"
+  cp -a "$FHS" "$D"
+  install -d "$D/DEBIAN"
+  GLIBC_MIN="$(readelf -V "$BIN" 2>/dev/null | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sed 's/GLIBC_//' | sort -V | tail -n1)"
+  INSTALLED_KB="$(du -sk "$D" | cut -f1)"
+  cat > "$D/DEBIAN/control" <<EOF
+Package: organicursos
+Version: ${VERSION}
+Section: education
+Priority: optional
+Architecture: ${DEB_ARCH}
+Maintainer: ${MAINTAINER}
+Installed-Size: ${INSTALLED_KB}
+Depends: libc6 (>= ${GLIBC_MIN:-2.28}), libasound2t64 | libasound2, libegl1 | libgl1, libxkbcommon0
+Recommends: udisks2
+Suggests: mpv, exfatprogs, ntfs-3g
+Homepage: ${HOMEPAGE}
+Description: Biblioteca local y portable para tus cursos en video
+ OrganiCursos ordena tus carpetas de cursos aunque cada uno nombre sus archivos
+ a su manera, recuerda el segundo exacto en que te quedaste (también al cambiar
+ de computadora) y sigue solo cuando reconectas un disco externo.
+ .
+ Incluye FFmpeg, así que reproduce cualquier formato de video sin instalar códecs.
+EOF
+  dpkg-deb --root-owner-group -Zxz --build "$D" "$OUT_DIR/organicursos_${VERSION}_${DEB_ARCH}.deb" >/dev/null
+  echo "==> Debian/Ubuntu: $OUT_DIR/organicursos_${VERSION}_${DEB_ARCH}.deb"
+else
+  echo "(sin dpkg-deb: se omite el .deb)"
 fi
 
-if [[ "$SKIP_SQLITE_VEC" -eq 0 ]]; then
-  bash "$REPO_ROOT/scripts/stage-sqlite-vec-linux.sh"
+# ── AppImage ────────────────────────────────────────────────────────────────────────────
+APPIMAGETOOL="${APPIMAGETOOL:-$(command -v appimagetool || true)}"
+if [[ -n "$APPIMAGETOOL" ]]; then
+  A="$WORK/AppDir"
+  cp -a "$FHS" "$A"
+  ln -s usr/bin/organicursos "$A/AppRun"
+  cp packaging/linux/organicursos.desktop "$A/organicursos.desktop"
+  cp "assets/icons/256x256.png" "$A/organicursos.png"
+  ln -s organicursos.png "$A/.DirIcon"
+  ARCH="$ARCH" "$APPIMAGETOOL" --no-appstream "$A" "$OUT_DIR/OrganiCursos-${VERSION}-${ARCH}.AppImage"
+  echo "==> AppImage: $OUT_DIR/OrganiCursos-${VERSION}-${ARCH}.AppImage"
+else
+  echo "(sin appimagetool: se omite la AppImage; define APPIMAGETOOL para generarla)"
 fi
 
-cd "$REPO_ROOT"
-export PATH="$HOME/.cargo/bin:$PATH"
-export CARGO_TARGET_DIR
-
-npm run build
-if [[ "$SKIP_TESTS" -eq 0 ]]; then
-  npm test
-fi
-
-if ! npm run tauri -- build --bundles deb,appimage; then
-  echo "Tauri no pudo cerrar el AppImage automaticamente. Intentando reparacion..." >&2
-  repair_appimage_bundle
-fi
-
-echo
-echo "Artefactos generados en:"
-echo "  $CARGO_TARGET_DIR/release/bundle/deb"
-echo "  $CARGO_TARGET_DIR/release/bundle/appimage"
+( cd "$OUT_DIR" && sha256sum "$NAME.tar.xz" organicursos_"${VERSION}"_*.deb OrganiCursos-"${VERSION}"-*.AppImage 2>/dev/null \
+    > "SHA256SUMS-linux-${ARCH}.txt" || true )
+echo "==> Listo. Sumas SHA-256 en $OUT_DIR/SHA256SUMS-linux-${ARCH}.txt"

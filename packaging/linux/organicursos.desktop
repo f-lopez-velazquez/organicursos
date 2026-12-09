@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=OrganiCursos
+GenericName=Biblioteca de cursos
+GenericName[en]=Course library
+Comment=Tus cursos en video, ordenados y listos para seguir donde lo dejaste
+Comment[en]=Your video courses, organized and ready to resume where you left off
+Exec=organicursos %F
+Icon=organicursos
+Terminal=false
+StartupNotify=true
+StartupWMClass=organicursos
+Categories=Education;
+Keywords=cursos;clases;lecciones;video;aprender;biblioteca;courses;lessons;
+Keywords[en]=courses;lessons;video;learning;library;

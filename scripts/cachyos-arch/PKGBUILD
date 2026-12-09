@@ -1,13 +1,17 @@
 # Maintainer: Francisco Lopez Velazquez <f.lopezvelazquez@ugto.mx>
 
 pkgname=organicursos
-pkgver="${ORGANI_VERSION:-0.1.0}"
-pkgrel="${ORGANI_PKGREL:-1}"
-pkgdesc="OrganiCursos - biblioteca local para cursos y recursos offline"
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="OrganiCursos - biblioteca local y portable 100% Rust para cursos offline"
 arch=('x86_64' 'aarch64')
 url="https://zolvek-mx.web.app"
 license=('MIT')
-depends=('webkit2gtk-4.1' 'openssl' 'libayatana-appindicator' 'xdotool' 'librsvg' 'ffmpeg')
+depends=('alsa-lib' 'libgl' 'libxkbcommon' 'ffmpeg' 'udisks2' 'hicolor-icon-theme')
+optdepends=('mpv: reproductor externo opcional, abre la clase en el mismo segundo'
+            'exfatprogs: revisar y reparar memorias exFAT'
+            'ntfs-3g: discos NTFS en kernels sin el controlador ntfs3'
+            'dosfstools: revisar y reparar memorias FAT32')
 provides=('organicursos')
 conflicts=('organicursos-bin')
 options=('!debug')
@@ -20,12 +24,7 @@ package() {
   install -dm755 "$pkgdir"
   cp -a usr "$pkgdir/"
 
-  # The Linux bundle may carry a Windows sqlite-vec DLL; it is not needed here.
-  rm -f "$pkgdir/usr/lib/OrganiCursos/resources/sqlite-vec/vec0.dll"
-
   install -dm755 "$pkgdir/usr/share/licenses/$pkgname"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 EULA.md "$pkgdir/usr/share/licenses/$pkgname/EULA.md"
-
-  ln -sf atlas-courses "$pkgdir/usr/bin/organicursos"
 }

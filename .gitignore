@@ -1,15 +1,9 @@
-node_modules/
-dist/
+target/
 ENTREGA/
+bin/*
+!bin/.gitkeep
+!bin/README.md
 
-src-tauri/target/
-src-tauri/gen/
-src-tauri/bin/*.exe
-src-tauri/bin/ffmpeg-*
-src-tauri/bin/ffprobe-*
-src-tauri/bin/organicursos-ffmpeg-*
-src-tauri/bin/organicursos-ffprobe-*
-src-tauri/resources/sqlite-vec/vec0.*
 scripts/cachyos-arch/pkg/
 scripts/cachyos-arch/src/
 
@@ -19,17 +13,57 @@ Thumbs.db
 *.tmp
 *.bak
 
-coverage/
-.vite/
-.cache/
-
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 
 portable-data/
 .organicursos-portable
+.organicursos/
 
 .env
 .env.*
 !.env.example
+
+# --- repo-governance managed block ---
+.DS_Store
+Thumbs.db
+.claude/
+.codex/
+.agents/
+.vscode/
+.mcp.json
+node_modules/
+dist/
+build/
+out/
+.next/
+target/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.firebase/
+.firebase-home/
+.playwright-mcp/
+playwright-report/
+test-results/
+coverage/
+tmp/
+output/
+artifacts/
+*.log
+*.tsbuildinfo
+firebase-debug.log
+firestore-debug.log
+*firebase-adminsdk*.json
+.env
+.env.*
+!.env.example
+!.env.*.example
+# --- end repo-governance managed block ---

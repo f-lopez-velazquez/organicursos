@@ -1,100 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${VERSION:-}"
-PKGREL="${PKGREL:-1}"
-DEB_FILE="${DEB_FILE:-}"
-OUTPUT_DIR="${OUTPUT_DIR:-}"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
 
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --version)
-      VERSION="$2"
-      shift 2
-      ;;
-    --pkgrel)
-      PKGREL="$2"
-      shift 2
-      ;;
-    --deb-file)
-      DEB_FILE="$2"
-      shift 2
-      ;;
-    --output-dir)
-      OUTPUT_DIR="$2"
-      shift 2
-      ;;
-    *)
-      echo "Argumento no reconocido: $1" >&2
-      exit 1
-      ;;
-  esac
-done
-
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${VERSION:-$(node -p "JSON.parse(require('fs').readFileSync('$REPO_ROOT/package.json','utf8')).version")}"
-OUTPUT_DIR="${OUTPUT_DIR:-$REPO_ROOT/ENTREGA/OrganiCursos-$VERSION-Linux/INSTALABLE}"
-
-find_deb_file() {
-  local candidate
-  for candidate in \
-    "$REPO_ROOT/src-tauri/target/release/bundle/deb"/*.deb \
-    "$REPO_ROOT/ENTREGA/OrganiCursos-$VERSION-Linux/INSTALABLE"/*.deb
-  do
-    if [[ -f "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-  done
-
-  return 1
-}
-
-DEB_FILE="${DEB_FILE:-$(find_deb_file || true)}"
-
-[[ -n "$DEB_FILE" && -f "$DEB_FILE" ]] || {
-  echo "No se encontro un .deb de OrganiCursos para reutilizar en el paquete de CachyOS." >&2
-  echo "Genera primero la release Linux con: npm run build:linux:release" >&2
-  exit 1
-}
-
-for command_name in ar makepkg node tar; do
-  command -v "$command_name" >/dev/null 2>&1 || {
-    echo "Falta la herramienta requerida: $command_name" >&2
-    exit 1
-  }
-done
-
+VERSION="$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+PKG_DIR="$ROOT_DIR/scripts/cachyos-arch"
 WORK_DIR="$(mktemp -d)"
+STAGE_DIR="$WORK_DIR/stage"
+BUILD_PKG_DIR="$WORK_DIR/makepkg"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-cp "$REPO_ROOT/scripts/cachyos-arch/PKGBUILD" "$WORK_DIR/PKGBUILD"
-cp "$REPO_ROOT/LICENSE" "$WORK_DIR/LICENSE"
-cp "$REPO_ROOT/EULA.md" "$WORK_DIR/EULA.md"
+echo "==> Compilando OrganiCursos ${VERSION} en modo release..."
+cargo build --release -j 2 --bin organicursos
 
-mkdir -p "$WORK_DIR/payload"
-(
-  cd "$WORK_DIR/payload"
-  ar x "$DEB_FILE" data.tar.gz
-  tar -xzf data.tar.gz
-  rm -f data.tar.gz
-  rm -f usr/lib/OrganiCursos/resources/sqlite-vec/vec0.dll
-  tar -czf "$WORK_DIR/payload.tar.gz" usr
-)
+# FFmpeg llega como dependencia del sistema (el de Arch/CachyOS ya trae todos los códecs).
+install -Dm755 target/release/organicursos "$STAGE_DIR/usr/bin/organicursos"
+install -Dm644 packaging/linux/organicursos.desktop "$STAGE_DIR/usr/share/applications/organicursos.desktop"
+for size in 16 24 32 48 64 128 256 512; do
+  install -Dm644 "assets/icons/${size}x${size}.png" "$STAGE_DIR/usr/share/icons/hicolor/${size}x${size}/apps/organicursos.png"
+done
+install -Dm644 assets/app-icon.svg "$STAGE_DIR/usr/share/icons/hicolor/scalable/apps/organicursos.svg"
+install -d "$STAGE_DIR/usr/share/metainfo" "$BUILD_PKG_DIR"
+sed -e "s/@VERSION@/${VERSION}/" -e "s/@DATE@/$(date +%Y-%m-%d)/" \
+  packaging/linux/mx.web.zolvek.organicursos.metainfo.xml \
+  > "$STAGE_DIR/usr/share/metainfo/mx.web.zolvek.organicursos.metainfo.xml"
+install -Dm644 THIRD-PARTY-NOTICES.md "$STAGE_DIR/usr/share/doc/organicursos/THIRD-PARTY-NOTICES.md"
+install -Dm644 assets/fonts/Inter-OFL-LICENSE.txt "$STAGE_DIR/usr/share/licenses/organicursos/Inter-OFL-LICENSE.txt"
 
-mkdir -p "$OUTPUT_DIR"
-(
-  cd "$WORK_DIR"
-  ORGANI_VERSION="$VERSION" ORGANI_PKGREL="$PKGREL" makepkg -f
-)
+tar -C "$STAGE_DIR" -czf "$BUILD_PKG_DIR/payload.tar.gz" usr
+cp LICENSE EULA.md "$BUILD_PKG_DIR/"
+sed -E "s/^pkgver=.*/pkgver=${VERSION}/" "$PKG_DIR/PKGBUILD" > "$BUILD_PKG_DIR/PKGBUILD"
 
-PACKAGE_FILE="$(find "$WORK_DIR" -maxdepth 1 -type f -name "organicursos-$VERSION-$PKGREL-*.pkg.tar.zst" | head -n 1 || true)"
-[[ -n "$PACKAGE_FILE" && -f "$PACKAGE_FILE" ]] || {
-  echo "No se pudo generar el paquete .pkg.tar.zst de CachyOS/Arch." >&2
-  exit 1
-}
+pushd "$BUILD_PKG_DIR" >/dev/null
+makepkg -f --noconfirm
+popd >/dev/null
 
-cp "$PACKAGE_FILE" "$OUTPUT_DIR/"
-
-echo "Paquete nativo de CachyOS/Arch generado en:"
-echo "  $OUTPUT_DIR/$(basename "$PACKAGE_FILE")"
+mkdir -p "$ROOT_DIR/ENTREGA"
+cp "$BUILD_PKG_DIR"/organicursos-*.pkg.tar.zst "$ROOT_DIR/ENTREGA/"
+echo "==> Paquete Arch/CachyOS generado en $ROOT_DIR/ENTREGA/"
+ls -lh "$ROOT_DIR/ENTREGA"/organicursos-${VERSION}-*.pkg.tar.zst
