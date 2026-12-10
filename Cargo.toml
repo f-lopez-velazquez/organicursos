@@ -28,7 +28,7 @@ blake3 = "1.5"
 chrono = { version = "0.4", features = ["serde"] }
 directories = "6.0"
 ed25519-dalek = { version = "3", features = ["pem"] }
-eframe = { version = "0.31", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
 egui = { version = "0.31", features = ["bytemuck"] }
 egui-phosphor = { version = "0.9", features = ["regular", "fill", "bold"] }
 bytemuck = "1"
