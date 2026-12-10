@@ -34,7 +34,7 @@ egui-phosphor = { version = "0.9", features = ["regular", "fill", "bold"] }
 bytemuck = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 open = "5.3"
-parking_lot = "0.12"
+parking_lot = "0.13"
 pdf-extract = "0.12"
 pkcs8 = { version = "0.11", features = ["pem"] }
 rand = "0.8"
