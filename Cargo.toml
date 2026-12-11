@@ -23,7 +23,7 @@ path = "src/bin/license_gen.rs"
 
 [dependencies]
 anyhow = "1.0"
-base64 = "0.22"
+base64 = "0.23"
 blake3 = "1.5"
 chrono = { version = "0.4", features = ["serde"] }
 directories = "6.0"
